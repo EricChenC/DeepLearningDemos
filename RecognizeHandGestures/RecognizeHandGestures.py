@@ -84,8 +84,8 @@ class RecognizeHandGesturesNet(torch.nn.Module):
         # # FC 1000
         # self.fc3 = torch.nn.Linear(4096, 1000)
 
-        # FC 10
-        self.fc4 = torch.nn.Linear(512, 10)
+        # FC 5
+        self.fc4 = torch.nn.Linear(512, 5)
 
 
     def forward(self, x):
@@ -177,7 +177,7 @@ class RecognizeHandGesturesNet(torch.nn.Module):
         # x = self.fc3(x)
         # x = torch.nn.functional.relu(x)
 
-        # FC 10
+        # FC 5
         x = self.fc4(x)
 
         return x

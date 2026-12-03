@@ -60,8 +60,8 @@ def main():
     previous_fc4_weights = model.fc4.weight.detach().clone()
     fc4_sample_points = {
         "top-left": (0, 0),
-        "middle": (5, 200),
-        "bottom-right": (9, 500),
+        "middle": (2, 200),
+        "bottom-right": (4, 500),
     }
 
     def evaluate(loader):
