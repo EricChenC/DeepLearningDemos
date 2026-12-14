@@ -9,7 +9,7 @@ else:
     from Model import CharRNN
 
 
-TEXT = "hello world"
+TEXT = "Tim buy a apple, Cook buy a banana"
 CHARS = sorted(set(TEXT))
 CHAR_TO_IDX = {char: index for index, char in enumerate(CHARS)}
 IDX_TO_CHAR = {index: char for char, index in CHAR_TO_IDX.items()}
@@ -56,7 +56,7 @@ def predict(start_text="h", length=20, checkpoint_path=DEFAULT_CHECKPOINT):
 
 def main():
     parser = argparse.ArgumentParser(description="Predict text with the trained CharRNN.")
-    parser.add_argument("--start", default="h", help="Starting text from the vocabulary")
+    parser.add_argument("--start", default="Cook buy", help="Starting text from the vocabulary")
     parser.add_argument("--length", type=int, default=20, help="Number of characters to generate")
     parser.add_argument(
         "--checkpoint",

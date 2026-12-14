@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 from Model import CharRNN
 
-TEXT = "hello world"
+TEXT = "Tim buy a apple, Cook buy a banana"
 
 chars = sorted(set(TEXT))
 char_to_idx = {char: index for index, char in enumerate(chars)}
