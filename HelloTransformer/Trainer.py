@@ -190,9 +190,11 @@ def train(
         raise ValueError("warmup_steps must be positive")
     if max_samples is not None and max_samples <= 0:
         raise ValueError("max_samples must be positive when provided")
+    save_path = Path(save_path)
     resume_checkpoint = None
-    if resume_from is not None:
-        resume_checkpoint = torch.load(resume_from, map_location="cpu")
+    checkpoint_path = Path(resume_from) if resume_from is not None else save_path
+    if resume_from is not None or checkpoint_path.is_file():
+        resume_checkpoint = torch.load(checkpoint_path, map_location="cpu")
         if resume_checkpoint.get("tokenizer") != "utf-8-byte":
             raise ValueError("Checkpoint was not trained with the UTF-8 byte tokenizer")
         if resume_checkpoint.get("vocab_size") != VOCAB_SIZE:
@@ -213,7 +215,6 @@ def train(
         dataset = load_dataset(DATASET_NAME, split="train", streaming=True)
 
     dataset = preview_first_row(dataset)
-    save_path = Path(save_path)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)

@@ -23,6 +23,7 @@ set `warmup_steps` in `train` to change the warmup duration.
 
 Training uses all CUDA GPUs visible to PyTorch when more than one is available.
 The checkpoint at `save_path` is atomically updated after each completed epoch
-and includes the optimizer state, so training can continue from it by passing
-`resume_from=save_path` to `train`. The `epochs` argument is the total target
-epoch count, including epochs already recorded in the resumed checkpoint.
+and includes the optimizer state. Training automatically resumes from that
+checkpoint if it exists; set `resume_from` to load a different checkpoint.
+The `epochs` argument is the total target epoch count, including epochs already
+recorded in the checkpoint.
