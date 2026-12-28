@@ -251,4 +251,4 @@ def train(
 
 
 if __name__ == "__main__":
-    train(epochs=10, batch_size=32, max_samples=100_000)
+    train(epochs=500, batch_size=32, max_samples=100_000)
