@@ -1,3 +1,5 @@
+import os
+import tempfile
 from itertools import tee
 from pathlib import Path
 
@@ -148,6 +150,24 @@ def transformer_learning_rate(step_num, d_model, warmup_steps):
     )
 
 
+def save_checkpoint(checkpoint, save_path):
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    file_descriptor, temporary_path = tempfile.mkstemp(
+        dir=save_path.parent,
+        prefix=f".{save_path.name}.",
+        suffix=".tmp",
+    )
+    os.close(file_descriptor)
+    temporary_path = Path(temporary_path)
+    try:
+        torch.save(checkpoint, temporary_path)
+        os.replace(temporary_path, save_path)
+    except Exception:
+        if temporary_path.exists():
+            temporary_path.unlink()
+        raise
+
+
 def train(
     model=None,
     epochs=1,
@@ -158,6 +178,7 @@ def train(
     shuffle_buffer_size=10_000,
     dataset=None,
     save_path=Path(__file__).parent / "Models" / "hello_transformer.pth",
+    resume_from=None,
 ):
     if epochs <= 0:
         raise ValueError("epochs must be positive")
@@ -169,6 +190,20 @@ def train(
         raise ValueError("warmup_steps must be positive")
     if max_samples is not None and max_samples <= 0:
         raise ValueError("max_samples must be positive when provided")
+    resume_checkpoint = None
+    if resume_from is not None:
+        resume_checkpoint = torch.load(resume_from, map_location="cpu")
+        if resume_checkpoint.get("tokenizer") != "utf-8-byte":
+            raise ValueError("Checkpoint was not trained with the UTF-8 byte tokenizer")
+        if resume_checkpoint.get("vocab_size") != VOCAB_SIZE:
+            raise ValueError("Checkpoint vocabulary size does not match the tokenizer")
+        if model is None:
+            model = HelloTransformer(
+                vocab_size=VOCAB_SIZE,
+                d_model=resume_checkpoint["d_model"],
+                num_heads=resume_checkpoint["num_heads"],
+                num_layers=resume_checkpoint["num_layers"],
+            )
     if model is None:
         model = HelloTransformer(vocab_size=VOCAB_SIZE, d_model=32)
     if model.embedding.num_embeddings != VOCAB_SIZE:
@@ -178,16 +213,41 @@ def train(
         dataset = load_dataset(DATASET_NAME, split="train", streaming=True)
 
     dataset = preview_first_row(dataset)
+    save_path = Path(save_path)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
-    print(f"Using device: {device}")
+    device_count = torch.cuda.device_count() if device.type == "cuda" else 0
+    training_model = model
+    if device_count > 1:
+        training_model = nn.DataParallel(model)
+        print(f"Using {device_count} GPUs")
+        if batch_size < device_count:
+            print(
+                f"Warning: batch_size ({batch_size}) is smaller than the GPU "
+                f"count ({device_count}); not all GPUs can process each batch."
+            )
+    else:
+        print(f"Using device: {device}")
 
     criterion = nn.CrossEntropyLoss(ignore_index=PAD_ID)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.0)
     step_num = 0
+    start_epoch = 0
+    if resume_checkpoint is not None:
+        required_keys = ("optimizer_state_dict", "epoch", "step_num")
+        if any(key not in resume_checkpoint for key in required_keys):
+            raise ValueError(
+                "Checkpoint does not contain optimizer and epoch state required "
+                "to resume training"
+            )
+        model.load_state_dict(resume_checkpoint["model_state_dict"])
+        optimizer.load_state_dict(resume_checkpoint["optimizer_state_dict"])
+        start_epoch = resume_checkpoint["epoch"]
+        step_num = resume_checkpoint["step_num"]
+        print(f"Resuming from epoch {start_epoch}")
 
-    for epoch in range(epochs):
+    for epoch in range(start_epoch, epochs):
         epoch_dataset = dataset
         if shuffle_buffer_size > 1 and hasattr(dataset, "shuffle"):
             epoch_dataset = dataset.shuffle(
@@ -202,7 +262,7 @@ def train(
         for batch_count, batch in enumerate(batches, start=1):
             source_ids, decoder_ids, labels, source_mask, target_mask = batch
             optimizer.zero_grad()
-            logits, _ = model(
+            logits, _ = training_model(
                 source_ids,
                 decoder_ids,
                 src_mask=source_mask,
@@ -233,20 +293,22 @@ def train(
             f"{batch_count} batches, average loss {average_loss:.6f}"
         )
 
-    save_path = Path(save_path)
-    save_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "tokenizer": "utf-8-byte",
-            "vocab_size": VOCAB_SIZE,
-            "d_model": model.d_model,
-            "num_heads": model.num_heads,
-            "num_layers": len(model.encoder_layers),
-            "model_state_dict": model.state_dict(),
-        },
-        save_path,
-    )
-    print(f"Saved trained model to {save_path}")
+        save_checkpoint(
+            {
+                "tokenizer": "utf-8-byte",
+                "vocab_size": VOCAB_SIZE,
+                "d_model": model.d_model,
+                "num_heads": model.num_heads,
+                "num_layers": len(model.encoder_layers),
+                "model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "epoch": epoch + 1,
+                "step_num": step_num,
+            },
+            save_path,
+        )
+        print(f"Saved checkpoint after epoch {epoch + 1} to {save_path}")
+
     return model
 
 

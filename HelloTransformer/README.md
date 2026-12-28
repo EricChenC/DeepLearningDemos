@@ -17,5 +17,12 @@ loading all sentence pairs into memory. It uses UTF-8 byte tokens, so it does
 not need a separate vocabulary-building pass. Run `Trainer.py` to train one
 pass over the training split; set `max_samples` in the `train` call for a
 smaller experiment. The model has a maximum sequence length of 500 tokens.
+
 Training uses the Transformer learning-rate schedule with a 4,000-step warmup;
 set `warmup_steps` in `train` to change the warmup duration.
+
+Training uses all CUDA GPUs visible to PyTorch when more than one is available.
+The checkpoint at `save_path` is atomically updated after each completed epoch
+and includes the optimizer state, so training can continue from it by passing
+`resume_from=save_path` to `train`. The `epochs` argument is the total target
+epoch count, including epochs already recorded in the resumed checkpoint.
