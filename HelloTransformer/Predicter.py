@@ -59,7 +59,9 @@ def predict(
 
 def main():
     start_text = input("Enter starting text (English): ")
-    max_new_tokens = int(input("Enter maximum output token count: "))
+    # max_new_tokens = int(input("Enter maximum output token count: "))
+    #default max_new_tokens to 128 if not provided
+    max_new_tokens = 128
     print(predict(start_text=start_text, max_new_tokens=max_new_tokens))
 
 

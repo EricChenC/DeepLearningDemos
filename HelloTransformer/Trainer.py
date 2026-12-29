@@ -170,7 +170,6 @@ def save_checkpoint(checkpoint, save_path):
 
 def train(
     model=None,
-    epochs=1,
     warmup_steps=4000,
     batch_size=32,
     max_length=MODEL_MAX_LENGTH,
@@ -180,8 +179,6 @@ def train(
     save_path=Path(__file__).parent / "Models" / "hello_transformer.pth",
     resume_from=None,
 ):
-    if epochs <= 0:
-        raise ValueError("epochs must be positive")
     if not 1 <= max_length <= MODEL_MAX_LENGTH:
         raise ValueError(f"max_length must be between 1 and {MODEL_MAX_LENGTH}")
     if batch_size <= 0:
@@ -248,7 +245,8 @@ def train(
         step_num = resume_checkpoint["step_num"]
         print(f"Resuming from epoch {start_epoch}")
 
-    for epoch in range(start_epoch, epochs):
+    epoch = start_epoch
+    while True:
         epoch_dataset = dataset
         if shuffle_buffer_size > 1 and hasattr(dataset, "shuffle"):
             epoch_dataset = dataset.shuffle(
@@ -282,7 +280,7 @@ def train(
 
             if batch_count % 1000 == 0:
                 print(
-                    f"Epoch {epoch + 1}/{epochs}, batch {batch_count}, "
+                    f"Epoch {epoch + 1}, batch {batch_count}, "
                     f"loss: {loss.item():.6f}"
                 )
 
@@ -290,7 +288,7 @@ def train(
             raise ValueError("The dataset contained no usable translation pairs")
         average_loss = total_loss / batch_count
         print(
-            f"Epoch {epoch + 1}/{epochs} complete: "
+            f"Epoch {epoch + 1} complete: "
             f"{batch_count} batches, average loss {average_loss:.6f}"
         )
 
@@ -301,7 +299,6 @@ def train(
                 "d_model": model.d_model,
                 "num_heads": model.num_heads,
                 "num_layers": len(model.encoder_layers),
-                "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "epoch": epoch + 1,
                 "step_num": step_num,
@@ -309,9 +306,13 @@ def train(
             save_path,
         )
         print(f"Saved checkpoint after epoch {epoch + 1} to {save_path}")
+        if average_loss <= 0.01:
+            print("Stopping training: average loss reached 0.01 or lower")
+            break
+        epoch += 1
 
     return model
 
 
 if __name__ == "__main__":
-    train(epochs=400, batch_size=32, max_samples=100_000)
+    train(batch_size=32, max_samples=100_000)
